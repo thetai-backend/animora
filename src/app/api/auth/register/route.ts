@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { ROLE_META, setSessionCookie } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   try {
@@ -66,6 +67,25 @@ export async function POST(request: Request) {
       );
     }
 
+    // 1. Tạo tài khoản trong Supabase Auth
+    try {
+      const supabase = await createClient();
+      await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            fullName,
+            phone: phone || null,
+            role: "CUSTOMER",
+          },
+        },
+      });
+    } catch (sbErr) {
+      console.warn("Lưu ý: Không thể đồng bộ Supabase signUp lúc này:", sbErr);
+    }
+
+    // 2. Tạo bản ghi User trong cơ sở dữ liệu hệ thống
     const passwordHash = await bcrypt.hash(password, 10);
 
     const user = await prisma.user.create({
