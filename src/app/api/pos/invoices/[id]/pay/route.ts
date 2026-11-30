@@ -3,7 +3,6 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { calculateInvoiceTotals } from "@/lib/pricing-utils";
 import { deductStockFEFO } from "@/lib/inventory-utils";
-import { getZodErrorMessage, posPaySchema } from "@/lib/validations";
 
 /**
  * Xác nhận đã thu tại quầy POS (Xử lý nguyên tử trong 1 Prisma Transaction):
@@ -38,22 +37,21 @@ export async function POST(
   }
 
   const body = await request.json();
-  const parsed = posPaySchema.safeParse(body);
-  if (!parsed.success) {
+  const paymentMethod =
+    body.paymentMethod === "VIETQR"
+      ? "VIETQR"
+      : body.paymentMethod === "CASH"
+      ? "CASH"
+      : null;
+  if (!paymentMethod) {
     return NextResponse.json(
-      {
-        error: getZodErrorMessage(
-          parsed.error,
-          "Vui lòng chọn 1 phương thức thanh toán: Tiền mặt hoặc Chuyển khoản VietQR"
-        ),
-      },
+      { error: "Vui lòng chọn 1 phương thức thanh toán: Tiền mặt hoặc Chuyển khoản VietQR" },
       { status: 400 }
     );
   }
 
-  const paymentMethod = parsed.data.paymentMethod;
-  const eventPromoId = parsed.data.eventPromoId || null;
-  const couponCode = parsed.data.couponCode ? parsed.data.couponCode.toUpperCase() : null;
+  const eventPromoId = body.eventPromoId ? String(body.eventPromoId) : null;
+  const couponCode = body.couponCode ? String(body.couponCode).trim().toUpperCase() : null;
   const now = new Date();
 
   const [eventPromo, couponPromo] = await Promise.all([

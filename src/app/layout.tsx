@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Be_Vietnam_Pro } from "next/font/google";
-import "./globals.css";
 import { TactileGrainOverlay } from "@/components/TactileGrainOverlay";
-import { AnimoraChatWidget } from "@/components/agent/AnimoraChatWidget";
+import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin", "vietnamese"],
@@ -37,8 +36,6 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#FAF9F6] text-[#132A2E] antialiased selection:bg-[#0F766E]/15 selection:text-[#0F766E]">
         <TactileGrainOverlay />
         {children}
-        {/* Nút trợ lý AI nổi trên mọi trang */}
-        <AnimoraChatWidget />
       </body>
     </html>
   );
