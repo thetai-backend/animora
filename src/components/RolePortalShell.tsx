@@ -56,7 +56,13 @@ export function RolePortalShell({
       <header className="sticky top-0 z-30 border-b border-[#0F766E]/12 bg-white/90 shadow-[0_6px_20px_-14px_rgba(19,42,46,0.14)] backdrop-blur-xl">
         <div className="mx-auto flex h-20 max-w-[1380px] items-center justify-between px-6 xl:px-8">
           <div className="flex items-center gap-5">
-            <AnimoraLogo size="sm" interactive />
+            <Link
+              href="/"
+              title="Về trang chủ ANIMORA"
+              className="inline-flex items-center transition hover:opacity-90"
+            >
+              <AnimoraLogo size="sm" interactive={false} />
+            </Link>
             <div className="border-l border-[#132A2E]/12 pl-5">
               <span
                 className={`inline-block rounded-lg px-2.5 py-0.5 text-xs font-extrabold ${roleMeta.badge}`}
