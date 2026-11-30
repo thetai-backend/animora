@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { StickyHeader } from "@/components/StickyHeader";
@@ -52,25 +52,33 @@ export default async function BookingPage({
     <div className="min-h-screen bg-[#FAF9F6] text-[#132A2E]">
       <StickyHeader session={session} />
       <main className="mx-auto max-w-[1380px] px-8 py-10">
-        <BookingClient
-          session={session}
-          customerInfo={customerInfo}
-          customerPets={customerPets.map((p) => ({
-            id: p.id,
-            name: p.name,
-            species: p.species,
-            breed: p.breed,
-          }))}
-          services={services.map((s) => ({
-            id: s.id,
-            name: s.name,
-            category: s.category,
-            price: s.price,
-            durationMinutes: s.durationMinutes,
-          }))}
-          doctors={doctors}
-          initialServiceId={initialServiceId}
-        />
+        <Suspense
+          fallback={
+            <div className="flex h-64 items-center justify-center text-sm font-semibold text-[#0F766E]">
+              Đang tải biểu mẫu đặt lịch...
+            </div>
+          }
+        >
+          <BookingClient
+            session={session}
+            customerInfo={customerInfo}
+            customerPets={customerPets.map((p) => ({
+              id: p.id,
+              name: p.name,
+              species: p.species,
+              breed: p.breed,
+            }))}
+            services={services.map((s) => ({
+              id: s.id,
+              name: s.name,
+              category: s.category,
+              price: s.price,
+              durationMinutes: s.durationMinutes,
+            }))}
+            doctors={doctors}
+            initialServiceId={initialServiceId}
+          />
+        </Suspense>
       </main>
     </div>
   );
