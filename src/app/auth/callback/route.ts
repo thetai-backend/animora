@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { ROLE_META, UserRole } from "@/lib/session-token";
 
@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   const code = searchParams.get("code");
   const next = searchParams.get("next");
 
-  if (code) {
+  if (code && isSupabaseServerConfigured()) {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
@@ -18,7 +18,6 @@ export async function GET(request: Request) {
 
       if (email) {
         try {
-          // Sync with Prisma User model to ensure relations work properly
           const roleFromMeta = (user.user_metadata?.role as UserRole) || "CUSTOMER";
           const fullName =
             user.user_metadata?.fullName ||
@@ -45,7 +44,7 @@ export async function GET(request: Request) {
         }
       }
 
-      if (next) {
+      if (next && next.startsWith("/") && !next.startsWith("//")) {
         return NextResponse.redirect(`${origin}${next}`);
       }
 
@@ -55,6 +54,5 @@ export async function GET(request: Request) {
     }
   }
 
-  // Return user to an error page with instructions
   return NextResponse.redirect(`${origin}/dang-nhap?error=auth_callback_failed`);
 }

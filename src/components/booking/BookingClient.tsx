@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   CalendarPlus,
   Clock,
@@ -81,6 +82,8 @@ export function BookingClient({
   initialServiceId?: string;
 }) {
   const defaultServiceId = initialServiceId || services[0]?.id;
+  const searchParams = useSearchParams();
+  const [prefilledFromAgent, setPrefilledFromAgent] = useState(false);
   const [mode, setMode] = useState<"MEMBER" | "GUEST">(
     session && customerPets.length > 0 ? "MEMBER" : "GUEST"
   );
@@ -132,6 +135,67 @@ export function BookingClient({
       );
     }
   };
+
+  // Tự động nhận diện và điền sẵn 100% thông tin từ URL do AI Agent chuyển sang
+  useEffect(() => {
+    if (!searchParams) return;
+    const pName = searchParams.get("name");
+    const pPhone = searchParams.get("phone");
+    const pEmail = searchParams.get("email");
+    const pDate = searchParams.get("date");
+    const pTime = searchParams.get("time");
+    const pPet = searchParams.get("pet");
+    const pSpecies = searchParams.get("species");
+    const pService = searchParams.get("service");
+    const pServiceName = searchParams.get("serviceName");
+    const pNotes = searchParams.get("notes");
+
+    const hasAnyPrefill = Boolean(pName || pPhone || pPet || pService || pServiceName || pDate);
+    if (!hasAnyPrefill) return;
+
+    setPrefilledFromAgent(true);
+    setMode("GUEST");
+
+    if (pName) setGuestName(pName);
+    if (pPhone) setGuestPhone(pPhone);
+    if (pEmail) setGuestEmail(pEmail);
+    if (pDate) setBookingDate(pDate);
+    if (pTime) setSelectedTime(pTime);
+    if (pNotes) setNotes(pNotes);
+
+    const matchedServiceIds: string[] = [];
+    if (pService || pServiceName) {
+      const tokens = (pService || "").split(",").map((t) => t.trim()).filter(Boolean);
+      for (const tok of tokens) {
+        const found = services.find((s) => s.id === tok || s.name.toLowerCase().includes(tok.toLowerCase()));
+        if (found && !matchedServiceIds.includes(found.id)) {
+          matchedServiceIds.push(found.id);
+        }
+      }
+      if (matchedServiceIds.length === 0 && pServiceName) {
+        const cleanSrv = pServiceName.trim().toLowerCase();
+        const matched = services.find(
+          (s) =>
+            s.name.toLowerCase().includes(cleanSrv) ||
+            cleanSrv.includes(s.name.toLowerCase())
+        );
+        if (matched) matchedServiceIds.push(matched.id);
+      }
+    }
+
+    const species = (pSpecies || "DOG").toUpperCase() === "CAT" ? "CAT" : "DOG";
+
+    setPetDrafts([
+      {
+        key: "pet-1",
+        guestPetName: pPet || "",
+        guestPetSpecies: species,
+        guestPetBreed: "",
+        guestPetNote: "",
+        serviceIds: matchedServiceIds.length > 0 ? matchedServiceIds : (defaultServiceId ? [defaultServiceId] : []),
+      },
+    ]);
+  }, [searchParams, services, defaultServiceId]);
 
   const [slots, setSlots] = useState<SlotItem[]>([]);
   const [lunchEnabled, setLunchEnabled] = useState(false);
@@ -409,6 +473,23 @@ export function BookingClient({
               </p>
             </div>
           </div>
+
+          {/* Banner thông báo khi được Trợ lý ảo AI điền sẵn 100% */}
+          {prefilledFromAgent && (
+            <div className="mt-5 rounded-2xl border-2 border-emerald-500/40 bg-emerald-50/90 p-4 text-emerald-950 shadow-sm flex items-start gap-3 animate-in fade-in slide-in-from-top-2">
+              <div className="rounded-xl bg-emerald-600 p-2 text-white shrink-0 mt-0.5 shadow-sm">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="font-extrabold text-emerald-900 text-sm flex items-center gap-1.5">
+                  ✨ Trợ lý ảo ANIMORA đã điền sẵn 100% thông tin cho bạn!
+                </h4>
+                <p className="text-xs text-emerald-800 leading-relaxed">
+                  Thông tin họ tên, số điện thoại, tên bé cưng và dịch vụ khám đã được chuẩn bị đầy đủ bên dưới. Bạn chỉ cần chọn khung giờ phù hợp và bấm <strong>&ldquo;Xác nhận đặt lịch&rdquo;</strong> nhé!
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Chế độ Thành viên / Khách vãng lai */}
           <div className="mt-6 grid grid-cols-2 gap-3 rounded-2xl bg-[#FAF9F6] p-1.5">
