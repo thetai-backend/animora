@@ -2,22 +2,44 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { ROLE_META, setSessionCookie } from "@/lib/auth";
-import { createClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
-import { getZodErrorMessage, registerSchema } from "@/lib/validations";
+import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const parsed = registerSchema.safeParse(body);
+    const fullName = String(body?.fullName ?? "").trim();
+    const email = String(body?.email ?? "").trim().toLowerCase();
+    const phone = String(body?.phone ?? "").trim();
+    const password = String(body?.password ?? "");
+    const otpCode = String(body?.otpCode ?? "").trim();
 
-    if (!parsed.success) {
+    if (!fullName || fullName.length < 2) {
       return NextResponse.json(
-        { error: getZodErrorMessage(parsed.error, "Thông tin đăng ký chưa hợp lệ.") },
+        { error: "Vui lòng nhập họ tên đầy đủ." },
         { status: 400 }
       );
     }
 
-    const { fullName, email, phone, password, otpCode } = parsed.data;
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json(
+        { error: "Địa chỉ Email không hợp lệ." },
+        { status: 400 }
+      );
+    }
+
+    if (password.length < 6) {
+      return NextResponse.json(
+        { error: "Mật khẩu cần có ít nhất 6 ký tự." },
+        { status: 400 }
+      );
+    }
+
+    if (!otpCode || otpCode.length !== 6) {
+      return NextResponse.json(
+        { error: "Vui lòng nhập đầy đủ mã OTP gồm 6 chữ số." },
+        { status: 400 }
+      );
+    }
 
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
@@ -45,24 +67,22 @@ export async function POST(request: Request) {
       );
     }
 
-    // 1. Đồng bộ tài khoản lên Supabase Auth (nếu đã cấu hình)
-    if (isSupabaseServerConfigured()) {
-      try {
-        const supabase = await createClient();
-        await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: {
-              fullName,
-              phone: phone || null,
-              role: "CUSTOMER",
-            },
+    // 1. Tạo tài khoản trong Supabase Auth
+    try {
+      const supabase = await createClient();
+      await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            fullName,
+            phone: phone || null,
+            role: "CUSTOMER",
           },
-        });
-      } catch (sbErr) {
-        console.warn("Lưu ý: Không thể đồng bộ Supabase signUp lúc này:", sbErr);
-      }
+        },
+      });
+    } catch (sbErr) {
+      console.warn("Lưu ý: Không thể đồng bộ Supabase signUp lúc này:", sbErr);
     }
 
     // 2. Tạo bản ghi User trong cơ sở dữ liệu hệ thống
@@ -99,14 +119,14 @@ export async function POST(request: Request) {
         id: user.id,
         email: user.email,
         fullName: user.fullName,
-        role: "CUSTOMER",
+        role: user.role,
       },
       redirectTo: ROLE_META.CUSTOMER.dashboardPath,
     });
   } catch (error) {
     console.error("Lỗi đăng ký:", error);
     return NextResponse.json(
-      { error: "Không thể hoàn tất đăng ký. Vui lòng thử lại." },
+      { error: "Có lỗi xảy ra khi đăng ký tài khoản. Vui lòng thử lại." },
       { status: 500 }
     );
   }

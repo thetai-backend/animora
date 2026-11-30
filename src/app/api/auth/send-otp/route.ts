@@ -1,36 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { dispatchOtpNotification } from "@/lib/notifications";
-import { getZodErrorMessage, sendOtpSchema } from "@/lib/validations";
-
-// Rate limiting in-memory: 60s cooldown cho mỗi Email và IP
-const otpCooldownMap = new Map<string, number>();
-const OTP_COOLDOWN_MS = 60 * 1000;
 
 export async function POST(request: Request) {
   try {
-    const clientIp = request.headers.get("x-forwarded-for") || "local-ip";
     const body = await request.json();
-    const parsed = sendOtpSchema.safeParse(body);
+    const email = String(body?.email ?? "").trim().toLowerCase();
 
-    if (!parsed.success) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
-        { error: getZodErrorMessage(parsed.error, "Vui lòng nhập địa chỉ Email hợp lệ.") },
+        { error: "Vui lòng nhập địa chỉ Email hợp lệ." },
         { status: 400 }
-      );
-    }
-
-    const { email } = parsed.data;
-
-    const now = Date.now();
-    const lastRequestEmail = otpCooldownMap.get(email) || 0;
-    const lastRequestIp = otpCooldownMap.get(clientIp) || 0;
-
-    if (now - lastRequestEmail < OTP_COOLDOWN_MS || now - lastRequestIp < OTP_COOLDOWN_MS) {
-      const waitSeconds = Math.ceil((OTP_COOLDOWN_MS - (now - Math.max(lastRequestEmail, lastRequestIp))) / 1000);
-      return NextResponse.json(
-        { error: `Thao tác quá nhanh. Vui lòng đợi ${waitSeconds} giây trước khi yêu cầu mã OTP tiếp theo.` },
-        { status: 429 }
       );
     }
 
@@ -45,10 +25,6 @@ export async function POST(request: Request) {
         { status: 409 }
       );
     }
-
-    // Ghi nhận cooldown
-    otpCooldownMap.set(email, now);
-    otpCooldownMap.set(clientIp, now);
 
     // Sinh mã OTP 6 chữ số ngẫu nhiên
     const code = Math.floor(100000 + Math.random() * 900000).toString();
@@ -80,7 +56,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Lỗi gửi OTP:", error);
     return NextResponse.json(
-      { error: "Không thể gửi mã OTP lúc này. Vui lòng thử lại sau." },
+      { error: "Không thể gửi mã OTP lúc này. Vui lòng thử lại." },
       { status: 500 }
     );
   }

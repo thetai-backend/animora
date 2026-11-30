@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import {
   CalendarPlus,
   Clock,
@@ -85,8 +84,6 @@ export function BookingClient({
   const [mode, setMode] = useState<"MEMBER" | "GUEST">(
     session && customerPets.length > 0 ? "MEMBER" : "GUEST"
   );
-  const searchParams = useSearchParams();
-  const [prefilledFromAgent, setPrefilledFromAgent] = useState(false);
   const [bookingDate, setBookingDate] = useState(getTodayLocal());
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>("AUTO");
   const [selectedTime, setSelectedTime] = useState<string>("");
@@ -135,68 +132,6 @@ export function BookingClient({
       );
     }
   };
-
-  // Tự động nhận diện và điền sẵn 100% thông tin từ URL do AI Agent chuyển sang
-  useEffect(() => {
-    if (!searchParams) return;
-    const pName = searchParams.get("name");
-    const pPhone = searchParams.get("phone");
-    const pEmail = searchParams.get("email");
-    const pDate = searchParams.get("date");
-    const pTime = searchParams.get("time");
-    const pPet = searchParams.get("pet");
-    const pSpecies = searchParams.get("species");
-    const pService = searchParams.get("service");
-    const pServiceName = searchParams.get("serviceName");
-    const pNotes = searchParams.get("notes");
-
-    const hasAnyPrefill = Boolean(pName || pPhone || pPet || pService || pServiceName || pDate);
-    if (!hasAnyPrefill) return;
-
-    setPrefilledFromAgent(true);
-    setMode("GUEST");
-
-    if (pName) setGuestName(pName);
-    if (pPhone) setGuestPhone(pPhone);
-    if (pEmail) setGuestEmail(pEmail);
-    if (pDate) setBookingDate(pDate);
-    if (pTime) setSelectedTime(pTime);
-    if (pNotes) setNotes(pNotes);
-
-    // Tìm dịch vụ tương ứng (hỗ trợ 1 hoặc nhiều dịch vụ do AI Agent truyền sang)
-    const matchedServiceIds: string[] = [];
-    if (pService || pServiceName) {
-      const tokens = (pService || "").split(",").map((t) => t.trim()).filter(Boolean);
-      for (const tok of tokens) {
-        const found = services.find((s) => s.id === tok || s.name.toLowerCase().includes(tok.toLowerCase()));
-        if (found && !matchedServiceIds.includes(found.id)) {
-          matchedServiceIds.push(found.id);
-        }
-      }
-      if (matchedServiceIds.length === 0 && pServiceName) {
-        const cleanSrv = pServiceName.trim().toLowerCase();
-        const matched = services.find(
-          (s) =>
-            s.name.toLowerCase().includes(cleanSrv) ||
-            cleanSrv.includes(s.name.toLowerCase())
-        );
-        if (matched) matchedServiceIds.push(matched.id);
-      }
-    }
-
-    const species = (pSpecies || "DOG").toUpperCase() === "CAT" ? "CAT" : "DOG";
-
-    setPetDrafts([
-      {
-        key: "pet-1",
-        guestPetName: pPet || "",
-        guestPetSpecies: species,
-        guestPetBreed: "",
-        guestPetNote: "",
-        serviceIds: matchedServiceIds.length > 0 ? matchedServiceIds : (services[0] ? [services[0].id] : []),
-      },
-    ]);
-  }, [searchParams, services]);
 
   const [slots, setSlots] = useState<SlotItem[]>([]);
   const [lunchEnabled, setLunchEnabled] = useState(false);
@@ -475,23 +410,6 @@ export function BookingClient({
             </div>
           </div>
 
-          {/* Banner thông báo khi được Trợ lý ảo AI điền sẵn 100% */}
-          {prefilledFromAgent && (
-            <div className="mt-5 rounded-2xl border-2 border-emerald-500/40 bg-emerald-50/90 p-4 text-emerald-950 shadow-sm flex items-start gap-3 animate-in fade-in slide-in-from-top-2">
-              <div className="rounded-xl bg-emerald-600 p-2 text-white shrink-0 mt-0.5 shadow-sm">
-                <Sparkles className="h-5 w-5" />
-              </div>
-              <div className="space-y-1">
-                <h4 className="font-extrabold text-emerald-900 text-sm flex items-center gap-1.5">
-                  ✨ Trợ lý ảo ANIMORA đã điền sẵn 100% thông tin cho bạn!
-                </h4>
-                <p className="text-xs text-emerald-800 leading-relaxed">
-                  Thông tin họ tên, số điện thoại, tên bé cưng và dịch vụ khám đã được chuẩn bị đầy đủ bên dưới. Bạn chỉ cần chọn khung giờ phù hợp và bấm <strong>&ldquo;Xác nhận đặt lịch&rdquo;</strong> nhé!
-                </p>
-              </div>
-            </div>
-          )}
-
           {/* Chế độ Thành viên / Khách vãng lai */}
           <div className="mt-6 grid grid-cols-2 gap-3 rounded-2xl bg-[#FAF9F6] p-1.5">
             <button
@@ -749,48 +667,59 @@ export function BookingClient({
                   <p className="mb-2 text-xs font-bold text-[#132A2E]">
                     Chọn dịch vụ cho bé này:
                   </p>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {services.map((srv) => {
-                      const checked = draft.serviceIds.includes(srv.id);
-                      return (
-                        <button
-                          key={srv.id}
-                          type="button"
-                          onClick={() => toggleServiceForPet(draft.key, srv.id)}
-                          className={`flex items-start justify-between gap-2 rounded-xl border p-3 text-left transition ${
-                            checked
-                              ? "border-[#0F766E] bg-[#0F766E]/8"
-                              : "border-[#132A2E]/10 bg-white hover:border-[#0F766E]/40"
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              {srv.category === "MEDICAL" ? (
-                                <Stethoscope className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
-                              ) : (
-                                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#F97316]" />
-                              )}
-                              <span className="truncate text-xs font-bold text-[#132A2E]">
-                                {srv.name}
-                              </span>
-                            </div>
-                            <p className="mt-1 text-[11px] text-[#476268]">
-                              {srv.durationMinutes} phút • {formatVnd(srv.price)}
-                            </p>
-                          </div>
-                          <span
-                            className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] font-bold ${
+                  {services.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-[#0F766E]/25 bg-white p-5 text-center text-xs text-[#476268]">
+                      <p className="font-bold text-[#132A2E]">
+                        Chưa có dữ liệu dịch vụ đang mở đặt lịch
+                      </p>
+                      <p className="mt-1">
+                        Quản lý vui lòng thêm mới dịch vụ trong trang Quản trị (mục CMS).
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {services.map((srv) => {
+                        const checked = draft.serviceIds.includes(srv.id);
+                        return (
+                          <button
+                            key={srv.id}
+                            type="button"
+                            onClick={() => toggleServiceForPet(draft.key, srv.id)}
+                            className={`flex items-start justify-between gap-2 rounded-xl border p-3 text-left transition ${
                               checked
-                                ? "border-[#0F766E] bg-[#0F766E] text-white"
-                                : "border-slate-300 bg-white"
+                                ? "border-[#0F766E] bg-[#0F766E]/8"
+                                : "border-[#132A2E]/10 bg-white hover:border-[#0F766E]/40"
                             }`}
                           >
-                            {checked ? "✓" : ""}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                {srv.category === "MEDICAL" ? (
+                                  <Stethoscope className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
+                                ) : (
+                                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#F97316]" />
+                                )}
+                                <span className="truncate text-xs font-bold text-[#132A2E]">
+                                  {srv.name}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-[11px] text-[#476268]">
+                                {srv.durationMinutes} phút • {formatVnd(srv.price)}
+                              </p>
+                            </div>
+                            <span
+                              className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] font-bold ${
+                                checked
+                                  ? "border-[#0F766E] bg-[#0F766E] text-white"
+                                  : "border-slate-300 bg-white"
+                              }`}
+                            >
+                              {checked ? "✓" : ""}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             ))}

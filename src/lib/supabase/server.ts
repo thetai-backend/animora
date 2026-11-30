@@ -1,17 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
-export function isSupabaseServerConfigured(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  );
-}
-
 export async function createClient() {
-  if (!isSupabaseServerConfigured()) {
-    throw new Error("Supabase environment variables are not configured.");
-  }
   const cookieStore = await cookies();
 
   return createServerClient(
@@ -28,7 +18,8 @@ export async function createClient() {
               cookieStore.set(name, value, options)
             );
           } catch {
-            // Ignored when called from a Server Component where middleware refreshes cookies.
+            // The `setAll` method was called from a Server Component.
+            // This can be ignored if you have middleware refreshing user sessions.
           }
         },
       },

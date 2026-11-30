@@ -1,4 +1,4 @@
-import React, { Suspense } from "react";
+import React from "react";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { StickyHeader } from "@/components/StickyHeader";
@@ -16,7 +16,7 @@ export default async function BookingPage({
   const [services, doctors, customerPets, customerInfo] = await Promise.all([
     prisma.service.findMany({
       where: { isActive: true },
-      orderBy: [{ category: "asc" }, { sortOrder: "asc" }],
+      orderBy: { sortOrder: "asc" },
     }),
     prisma.user.findMany({
       where: { role: "DOCTOR", isActive: true },
@@ -31,15 +31,15 @@ export default async function BookingPage({
     }),
     session
       ? prisma.pet.findMany({
-        where: { ownerId: session.userId, status: "ALIVE" },
-        orderBy: { createdAt: "asc" },
-      })
+          where: { ownerId: session.userId, status: "ALIVE" },
+          orderBy: { createdAt: "asc" },
+        })
       : Promise.resolve([]),
     session
       ? prisma.user.findUnique({
-        where: { id: session.userId },
-        select: { fullName: true, phone: true, email: true },
-      })
+          where: { id: session.userId },
+          select: { fullName: true, phone: true, email: true },
+        })
       : Promise.resolve(null),
   ]);
 
@@ -52,31 +52,25 @@ export default async function BookingPage({
     <div className="min-h-screen bg-[#FAF9F6] text-[#132A2E]">
       <StickyHeader session={session} />
       <main className="mx-auto max-w-[1380px] px-8 py-10">
-        <Suspense fallback={
-          <div className="flex h-64 items-center justify-center text-sm font-semibold text-[#0F766E]">
-            Đang tải biểu mẫu đặt lịch...
-          </div>
-        }>
-          <BookingClient
-            session={session}
-            customerInfo={customerInfo}
-            customerPets={customerPets.map((p) => ({
-              id: p.id,
-              name: p.name,
-              species: p.species,
-              breed: p.breed,
-            }))}
-            services={services.map((s) => ({
-              id: s.id,
-              name: s.name,
-              category: s.category,
-              price: s.price,
-              durationMinutes: s.durationMinutes,
-            }))}
-            doctors={doctors}
-            initialServiceId={initialServiceId}
-          />
-        </Suspense>
+        <BookingClient
+          session={session}
+          customerInfo={customerInfo}
+          customerPets={customerPets.map((p) => ({
+            id: p.id,
+            name: p.name,
+            species: p.species,
+            breed: p.breed,
+          }))}
+          services={services.map((s) => ({
+            id: s.id,
+            name: s.name,
+            category: s.category,
+            price: s.price,
+            durationMinutes: s.durationMinutes,
+          }))}
+          doctors={doctors}
+          initialServiceId={initialServiceId}
+        />
       </main>
     </div>
   );
