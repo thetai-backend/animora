@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
+import { createClient } from "@/lib/supabase/server";
 import {
   ROLE_META,
   SESSION_COOKIE_NAME,
@@ -19,18 +20,88 @@ export {
 };
 
 /**
- * Kiểm tra phiên đăng nhập kèm đối chiếu trạng thái isActive trực tiếp từ SQLite.
- * Rule 12 (Xóa mềm nhân sự): Nếu Quản lý chuyển tài khoản sang Ngừng hoạt động (isActive = false),
- * mọi session đang mở của tài khoản đó bị vô hiệu hóa ngay lập tức.
+ * Lấy phiên đăng nhập hiện tại:
+ * 1. Ưu tiên kiểm tra Supabase Auth Session từ Cookie.
+ * 2. Tự động đồng bộ và xác minh tài khoản với Prisma (SQLite / PostgreSQL).
+ * 3. Tuân thủ Rule 12 (Xóa mềm nhân sự): nếu isActive = false thì hủy phiên.
+ * 4. Hỗ trợ fallback phiên đăng nhập cục bộ cho các tài khoản seed quản trị.
  */
 export async function getSession(): Promise<SessionPayload | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!token) return null;
-  const payload = await verifySessionToken(token);
-  if (!payload) return null;
-
   try {
+    // 1. Kiểm tra phiên Supabase
+    const supabase = await createClient();
+    const {
+      data: { user: sbUser },
+    } = await supabase.auth.getUser();
+
+    if (sbUser && sbUser.email) {
+      const email = sbUser.email.toLowerCase();
+
+      let dbUser = await prisma.user.findUnique({
+        where: { email },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          role: true,
+          isActive: true,
+        },
+      });
+
+      // Nếu người dùng mới đăng nhập lần đầu qua Supabase -> tự động tạo bản ghi trong DB
+      if (!dbUser) {
+        const role = (sbUser.user_metadata?.role as UserRole) || "CUSTOMER";
+        const fullName =
+          sbUser.user_metadata?.fullName ||
+          sbUser.user_metadata?.full_name ||
+          sbUser.user_metadata?.name ||
+          email.split("@")[0];
+        const phone = sbUser.user_metadata?.phone || null;
+
+        dbUser = await prisma.user.create({
+          data: {
+            email,
+            fullName,
+            phone,
+            role,
+            isActive: true,
+            emailVerified: true,
+          },
+          select: {
+            id: true,
+            email: true,
+            fullName: true,
+            role: true,
+            isActive: true,
+          },
+        });
+      }
+
+      // Rule 12: Kiểm tra trạng thái hoạt động
+      if (!dbUser.isActive) {
+        return null;
+      }
+
+      return {
+        userId: dbUser.id,
+        email: dbUser.email,
+        fullName: dbUser.fullName,
+        role: dbUser.role as UserRole,
+      };
+    }
+  } catch (err) {
+    console.error("Lỗi xác thực Supabase getSession:", err);
+  }
+
+  // 2. Fallback cho cookie phiên nội bộ
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    if (!token) return null;
+
+    const payload = await verifySessionToken(token);
+    if (!payload) return null;
+
     const user = await prisma.user.findUnique({
       where: { id: payload.userId },
       select: {
@@ -41,9 +112,11 @@ export async function getSession(): Promise<SessionPayload | null> {
         isActive: true,
       },
     });
+
     if (!user || !user.isActive) {
       return null;
     }
+
     return {
       userId: user.id,
       email: user.email,
@@ -68,6 +141,13 @@ export async function setSessionCookie(payload: SessionPayload): Promise<void> {
 }
 
 export async function clearSessionCookie(): Promise<void> {
+  try {
+    const supabase = await createClient();
+    await supabase.auth.signOut();
+  } catch {
+    // Không chặn việc xóa cookie nếu Supabase signOut gặp lỗi
+  }
+
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,

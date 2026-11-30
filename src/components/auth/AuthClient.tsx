@@ -14,6 +14,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { AnimoraLogo } from "@/components/AnimoraLogo";
+import { createClient } from "@/lib/supabase/client";
 
 export function AuthClient({ initialTab = "login" }: { initialTab?: "login" | "register" }) {
   const router = useRouter();
@@ -132,24 +133,41 @@ export function AuthClient({ initialTab = "login" }: { initialTab?: "login" | "r
     resetMessages();
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/google", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
+      const supabase = createClient();
+      const origin = window.location.origin;
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${origin}/auth/callback`,
+        },
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.error || "Không thể đăng nhập bằng Google.");
-        setLoading(false);
+
+      if (error) {
+        // Fallback sang endpoint thử nghiệm nếu chưa cấu hình Google OAuth Client trên Supabase
+        const res = await fetch("/api/auth/google", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        const apiData = await res.json();
+        if (!res.ok) {
+          setErrorMsg(apiData.error || error.message || "Không thể đăng nhập bằng Google.");
+          setLoading(false);
+          return;
+        }
+        if (apiData.oauthRedirectUrl) {
+          window.location.href = apiData.oauthRedirectUrl;
+          return;
+        }
+        setSuccessMsg(apiData.message || "Đăng nhập Google thành công!");
+        router.push(apiData.redirectTo || "/tai-khoan");
+        router.refresh();
         return;
       }
-      if (data.oauthRedirectUrl) {
-        window.location.href = data.oauthRedirectUrl;
-        return;
+
+      if (data?.url) {
+        window.location.href = data.url;
       }
-      setSuccessMsg(data.message || "Đăng nhập Google thành công!");
-      router.push(data.redirectTo || "/tai-khoan");
-      router.refresh();
     } catch {
       setErrorMsg("Có lỗi khi kết nối đăng nhập Google.");
       setLoading(false);
