@@ -44,7 +44,7 @@ export function ManagerPromotionsTab({
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ManagerPromotion | null>(null);
   const [promoKind, setPromoKind] = useState<"EVENT" | "COUPON">("EVENT");
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(() => ({
     title: "",
     subtitle: "",
     description: "",
@@ -57,7 +57,7 @@ export function ManagerPromotionsTab({
     endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
     showOnLanding: true,
     isActive: true,
-  });
+  }));
 
   const openCreate = () => {
     setEditing(null);

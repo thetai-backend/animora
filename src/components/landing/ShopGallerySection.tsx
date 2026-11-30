@@ -78,12 +78,47 @@ export function ShopGallerySection({
   }, [products, speciesFilter, categoryFilter]);
 
   useEffect(() => {
+    const applyFilter = (sp?: string | null, cat?: string | null) => {
+      if (sp) {
+        const up = sp.toUpperCase();
+        if (["ALL", "DOG", "CAT", "BOTH"].includes(up)) setSpeciesFilter(up);
+      }
+      if (cat) {
+        const found = categories.find((c) => c.toLowerCase() === cat.toLowerCase());
+        if (found) setCategoryFilter(found);
+        else setCategoryFilter(cat);
+      }
+    };
+
+    const handleCustomFilter = (e: Event) => {
+      const customEvent = e as CustomEvent<{ species?: string; category?: string }>;
+      applyFilter(customEvent.detail?.species, customEvent.detail?.category);
+    };
+    window.addEventListener("animora:filter-shop", handleCustomFilter);
+
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      let spSpecies = url.searchParams.get("species");
+      let spCategory = url.searchParams.get("category");
+
+      if (window.location.hash.includes("?")) {
+        const hashParams = new URLSearchParams(window.location.hash.split("?")[1]);
+        spSpecies = spSpecies || hashParams.get("species");
+        spCategory = spCategory || hashParams.get("category");
+      }
+
+      applyFilter(spSpecies, spCategory);
+    }
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setInspectProduct(null);
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+    return () => {
+      window.removeEventListener("animora:filter-shop", handleCustomFilter);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [categories]);
 
   return (
     <section id="san-pham" className="scroll-mt-24 py-20">

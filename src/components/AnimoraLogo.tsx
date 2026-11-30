@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { RotateCcw } from "lucide-react";
 
@@ -10,6 +11,7 @@ interface AnimoraLogoProps {
   showReplayHint?: boolean;
   triggerGlobalPreloader?: boolean;
   className?: string;
+  href?: string;
 }
 
 /**
@@ -25,6 +27,7 @@ export function AnimoraLogo({
   showReplayHint = false,
   triggerGlobalPreloader = false,
   className = "",
+  href,
 }: AnimoraLogoProps) {
   const [replayKey, setReplayKey] = useState(0);
 
@@ -57,20 +60,26 @@ export function AnimoraLogo({
     }
   };
 
-  return (
+  const logoNode = (
     <div
-      onClick={handleReplay}
-      role={interactive ? "button" : undefined}
-      tabIndex={interactive ? 0 : undefined}
+      onClick={!href ? handleReplay : undefined}
+      role={interactive && !href ? "button" : undefined}
+      tabIndex={interactive && !href ? 0 : undefined}
       onKeyDown={(e) => {
-        if (interactive && (e.key === "Enter" || e.key === " ")) {
+        if (!href && interactive && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
           handleReplay();
         }
       }}
-      title={interactive ? "Bấm vào logo để xem lại hiệu ứng AURA → ANIMORA (1,8s)" : undefined}
+      title={
+        href
+          ? "Về trang chủ ANIMORA"
+          : interactive
+          ? "Bấm vào logo để xem lại hiệu ứng AURA → ANIMORA"
+          : undefined
+      }
       className={`group inline-flex flex-col select-none ${
-        interactive ? "cursor-pointer" : ""
+        interactive || href ? "cursor-pointer" : ""
       } ${className}`}
     >
       <div
@@ -97,6 +106,7 @@ export function AnimoraLogo({
 
           {/* Chữ U lật 180° theo trục dọc (mái vòm che chở) và biến hình mượt thành chữ N */}
           <span className="relative inline-grid place-items-center" style={{ perspective: 400 }}>
+            {/* Chữ U ban đầu: xuất hiện, lật ngược 180° tạo mái vòm rồi hòa vào N */}
             <motion.span
               aria-hidden="true"
               initial={{ rotateX: 0, opacity: 1, scaleY: 1 }}
@@ -114,6 +124,7 @@ export function AnimoraLogo({
               U
             </motion.span>
 
+            {/* Chữ N mái vòm xuất hiện mượt từ góc lật của U */}
             <motion.span
               initial={{ opacity: 0, scaleY: 0.82 }}
               animate={{
@@ -211,4 +222,14 @@ export function AnimoraLogo({
       )}
     </div>
   );
+
+  if (href) {
+    return (
+      <Link href={href} title="Về trang chủ ANIMORA" className="inline-flex transition hover:opacity-90">
+        {logoNode}
+      </Link>
+    );
+  }
+
+  return logoNode;
 }

@@ -14,7 +14,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { AnimoraLogo } from "@/components/AnimoraLogo";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, isSupabaseClientConfigured } from "@/lib/supabase/client";
 
 export function AuthClient({ initialTab = "login" }: { initialTab?: "login" | "register" }) {
   const router = useRouter();
@@ -133,41 +133,41 @@ export function AuthClient({ initialTab = "login" }: { initialTab?: "login" | "r
     resetMessages();
     setLoading(true);
     try {
-      const supabase = createClient();
-      const origin = window.location.origin;
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${origin}/auth/callback`,
-        },
-      });
-
-      if (error) {
-        // Fallback sang endpoint thử nghiệm nếu chưa cấu hình Google OAuth Client trên Supabase
-        const res = await fetch("/api/auth/google", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({}),
+      if (isSupabaseClientConfigured()) {
+        const supabase = createClient();
+        const origin = window.location.origin;
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: `${origin}/auth/callback`,
+          },
         });
-        const apiData = await res.json();
-        if (!res.ok) {
-          setErrorMsg(apiData.error || error.message || "Không thể đăng nhập bằng Google.");
-          setLoading(false);
+
+        if (!error && data?.url) {
+          window.location.href = data.url;
           return;
         }
-        if (apiData.oauthRedirectUrl) {
-          window.location.href = apiData.oauthRedirectUrl;
-          return;
-        }
-        setSuccessMsg(apiData.message || "Đăng nhập Google thành công!");
-        router.push(apiData.redirectTo || "/tai-khoan");
-        router.refresh();
+      }
+
+      // Fallback sang endpoint thử nghiệm nếu chưa cấu hình Supabase / Google OAuth Client
+      const res = await fetch("/api/auth/google", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const apiData = await res.json();
+      if (!res.ok) {
+        setErrorMsg(apiData.error || "Không thể đăng nhập bằng Google.");
+        setLoading(false);
         return;
       }
-
-      if (data?.url) {
-        window.location.href = data.url;
+      if (apiData.oauthRedirectUrl) {
+        window.location.href = apiData.oauthRedirectUrl;
+        return;
       }
+      setSuccessMsg(apiData.message || "Đăng nhập Google thành công!");
+      router.push(apiData.redirectTo || "/tai-khoan");
+      router.refresh();
     } catch {
       setErrorMsg("Có lỗi khi kết nối đăng nhập Google.");
       setLoading(false);
@@ -185,7 +185,13 @@ export function AuthClient({ initialTab = "login" }: { initialTab?: "login" | "r
             <ArrowLeft className="h-4 w-4" />
             Quay về Trang chủ ANIMORA
           </Link>
-          <AnimoraLogo size="sm" interactive />
+          <Link
+            href="/"
+            title="Về trang chủ ANIMORA"
+            className="transition hover:opacity-90"
+          >
+            <AnimoraLogo size="sm" interactive={false} />
+          </Link>
         </div>
 
         {/* Biểu mẫu Đăng nhập / Đăng ký OTP */}

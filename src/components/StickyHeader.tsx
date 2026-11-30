@@ -83,11 +83,21 @@ export function StickyHeader({
       <div className="mx-auto flex h-20 max-w-[1380px] items-center justify-between gap-4 px-6 xl:px-8">
         {/* Logo động ANIMORA — gọn sắc nét 1 hàng, bấm xem lại hiệu ứng */}
         <div className="shrink-0">
-          <AnimoraLogo
-            size="md"
-            interactive
-            triggerGlobalPreloader={enablePreloaderReplay}
-          />
+          {enablePreloaderReplay ? (
+            <AnimoraLogo
+              size="md"
+              interactive
+              triggerGlobalPreloader
+            />
+          ) : (
+            <Link
+              href="/"
+              title="Về trang chủ ANIMORA"
+              className="inline-flex transition hover:opacity-90"
+            >
+              <AnimoraLogo size="md" interactive={false} />
+            </Link>
+          )}
         </div>
 
         {/* Liên kết điều hướng Trang quảng cáo — 1 hàng ngang whitespace-nowrap */}

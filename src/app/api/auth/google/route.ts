@@ -1,35 +1,36 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ROLE_META, setSessionCookie, UserRole } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 
 /**
  * Hỗ trợ Đăng nhập bằng Google qua Supabase OAuth:
- * 1. Gọi Supabase signInWithOAuth({ provider: 'google' }).
- * 2. Nếu có URL chuyển hướng từ Supabase -> trả về để người dùng đăng nhập bằng Google.
- * 3. Nếu chưa kích hoạt Google Provider trên Supabase -> cho phép thử nghiệm bằng tài khoản Google demo.
+ * 1. Nếu đã cấu hình Supabase -> gọi signInWithOAuth({ provider: 'google' }).
+ * 2. Nếu chưa cấu hình Supabase hoặc chưa bật Google Provider -> fallback sang chế độ thử nghiệm cục bộ.
  */
 export async function POST(request: Request) {
   try {
     const appUrl = process.env.APP_URL || "http://localhost:3000";
 
-    try {
-      const supabase = await createClient();
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${appUrl}/auth/callback`,
-        },
-      });
-
-      if (!error && data?.url) {
-        return NextResponse.json({
-          ok: true,
-          oauthRedirectUrl: data.url,
+    if (isSupabaseServerConfigured()) {
+      try {
+        const supabase = await createClient();
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: `${appUrl}/auth/callback`,
+          },
         });
+
+        if (!error && data?.url) {
+          return NextResponse.json({
+            ok: true,
+            oauthRedirectUrl: data.url,
+          });
+        }
+      } catch (sbErr) {
+        console.warn("Supabase Google OAuth chưa sẵn sàng, dùng chế độ thử nghiệm:", sbErr);
       }
-    } catch (sbErr) {
-      console.warn("Supabase Google OAuth chưa sẵn sàng, dùng chế độ thử nghiệm:", sbErr);
     }
 
     // Chế độ thử nghiệm nội bộ trên máy cá nhân
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Lỗi đăng nhập Google:", error);
     return NextResponse.json(
-      { error: "Không thể đăng nhập bằng Google lúc này." },
+      { error: "Không thể xử lý đăng nhập Google lúc này." },
       { status: 500 }
     );
   }
