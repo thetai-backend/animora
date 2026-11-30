@@ -16,7 +16,13 @@ import {
 import { AnimoraLogo } from "@/components/AnimoraLogo";
 import { createClient, isSupabaseClientConfigured } from "@/lib/supabase/client";
 
-export function AuthClient({ initialTab = "login" }: { initialTab?: "login" | "register" }) {
+export function AuthClient({
+  initialTab = "login",
+  initialError = null,
+}: {
+  initialTab?: "login" | "register";
+  initialError?: string | null;
+}) {
   const router = useRouter();
   const [tab, setTab] = useState<"login" | "register">(initialTab);
 
@@ -36,7 +42,7 @@ export function AuthClient({ initialTab = "login" }: { initialTab?: "login" | "r
   // Trạng thái chung
   const [loading, setLoading] = useState(false);
   const [sendingOtp, setSendingOtp] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(initialError);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const resetMessages = () => {
@@ -211,11 +217,10 @@ export function AuthClient({ initialTab = "login" }: { initialTab?: "login" | "r
                   setTab("login");
                   resetMessages();
                 }}
-                className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
-                  tab === "login"
-                    ? "bg-[#0F766E] text-white"
-                    : "text-[#476268] hover:text-[#132A2E]"
-                }`}
+                className={`rounded-lg px-4 py-2 text-xs font-bold transition ${tab === "login"
+                  ? "bg-[#0F766E] text-white"
+                  : "text-[#476268] hover:text-[#132A2E]"
+                  }`}
               >
                 Đăng nhập
               </button>
@@ -225,11 +230,10 @@ export function AuthClient({ initialTab = "login" }: { initialTab?: "login" | "r
                   setTab("register");
                   resetMessages();
                 }}
-                className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
-                  tab === "register"
-                    ? "bg-[#0F766E] text-white"
-                    : "text-[#476268] hover:text-[#132A2E]"
-                }`}
+                className={`rounded-lg px-4 py-2 text-xs font-bold transition ${tab === "register"
+                  ? "bg-[#0F766E] text-white"
+                  : "text-[#476268] hover:text-[#132A2E]"
+                  }`}
               >
                 Đăng ký
               </button>
@@ -376,8 +380,8 @@ export function AuthClient({ initialTab = "login" }: { initialTab?: "login" | "r
                     {sendingOtp
                       ? "Đang gửi..."
                       : otpSent
-                      ? "Gửi lại mã OTP"
-                      : "Gửi mã OTP"}
+                        ? "Gửi lại mã OTP"
+                        : "Gửi mã OTP"}
                   </button>
                 </div>
               </div>
