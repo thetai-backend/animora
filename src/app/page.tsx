@@ -1,6 +1,8 @@
 import React from "react";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { OAuthHashHandler } from "@/components/auth/OAuthHashHandler";
 import { StickyHeader } from "@/components/StickyHeader";
 import { PublicSmoothScroll } from "@/components/public/PublicSmoothScroll";
 import { AnimoraPreloader } from "@/components/public/AnimoraPreloader";
@@ -32,7 +34,27 @@ function summarizeDoctorShifts(
   return `${activeDays.length} ngày/tuần • ${shiftLabel}`;
 }
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    code?: string;
+    next?: string;
+    error?: string;
+    error_description?: string;
+  }>;
+}) {
+  const sp = await searchParams;
+  if (sp?.code) {
+    const nextParam = sp.next ? `&next=${encodeURIComponent(sp.next)}` : "";
+    redirect(`/auth/callback?code=${encodeURIComponent(sp.code)}${nextParam}`);
+  }
+  if (sp?.error) {
+    redirect(
+      `/dang-nhap?error=${encodeURIComponent(sp.error_description || sp.error)}`
+    );
+  }
+
   const now = new Date();
 
   const [session, settings, promotions, services, products, doctors] =
@@ -165,6 +187,7 @@ export default async function HomePage() {
             googleMapsEmbedUrl={clinic.googleMapsEmbedUrl}
           />
         </main>
+        <OAuthHashHandler />
       </div>
     </PublicSmoothScroll>
   );

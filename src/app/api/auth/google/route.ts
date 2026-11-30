@@ -10,7 +10,19 @@ import { createClient, isSupabaseServerConfigured } from "@/lib/supabase/server"
  */
 export async function POST(request: Request) {
   try {
-    const appUrl = process.env.APP_URL || "http://localhost:3000";
+    const reqUrl = new URL(request.url);
+    const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+    const forwardedProto =
+      request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+    const appUrl = (
+      (forwardedHost && process.env.NODE_ENV !== "development"
+        ? `${forwardedProto}://${forwardedHost}`
+        : null) ||
+      process.env.APP_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      reqUrl.origin ||
+      "http://localhost:3000"
+    ).replace(/\/+$/, "");
 
     if (isSupabaseServerConfigured()) {
       try {
